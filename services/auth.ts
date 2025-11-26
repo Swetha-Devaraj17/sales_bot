@@ -14,10 +14,24 @@ export const AuthService = {
     return data ? JSON.parse(data) : null;
   },
 
-  login: (email: string): boolean => {
+  login: (email: string, isAdmin = false): boolean => {
+    // Admin Backdoor for Demo
+    if (isAdmin && email === 'admin@salesbot.com') {
+      const adminUser: User = {
+        id: 'admin-001',
+        email: 'admin@salesbot.com',
+        role: 'admin',
+        joinedAt: new Date().toISOString(),
+        profile: { fullName: 'System Admin', phoneNumber: '', addressLine1: '', city: '', pincode: '' }
+      };
+      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(adminUser));
+      return true;
+    }
+
     const users = AuthService.getUsers();
     const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (user) {
+    
+    if (user && user.role !== 'admin') {
       localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
       return true;
     }
@@ -33,6 +47,8 @@ export const AuthService = {
     const newUser: User = {
       id: Date.now().toString(),
       email,
+      role: 'user',
+      joinedAt: new Date().toISOString(),
       profile: {
         fullName: initialProfile?.fullName || '',
         phoneNumber: initialProfile?.phoneNumber || '',
@@ -54,10 +70,8 @@ export const AuthService = {
 
     const updatedUser = { ...currentUser, profile };
     
-    // Update in current session
     localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updatedUser));
 
-    // Update in DB
     const users = AuthService.getUsers();
     const index = users.findIndex(u => u.id === currentUser.id);
     if (index !== -1) {

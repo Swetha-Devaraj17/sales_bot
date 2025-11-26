@@ -20,6 +20,8 @@ export interface User {
   id: string;
   email: string;
   profile: UserProfile;
+  role: 'user' | 'admin';
+  joinedAt: string;
 }
 
 export interface Order {
@@ -30,6 +32,7 @@ export interface Order {
   item: string;
   quantity: number;
   finalPrice: number; // The negotiated price
+  basePriceAtSale: number; // To calculate profit
   deliveryAddress: string;
   status: 'Draft_Negotiated' | 'Confirmed' | 'Shipped' | 'Cancelled';
   timestamp: string;
@@ -52,8 +55,28 @@ export interface SessionRecord {
 export enum ViewState {
   AUTH = 'AUTH',
   DASHBOARD = 'DASHBOARD',
+  ADMIN_DASHBOARD = 'ADMIN_DASHBOARD',
   NEGOTIATOR = 'NEGOTIATOR',
   ORDER_FORM = 'ORDER_FORM', // New view for filling details
   ORDERS = 'ORDERS',
   PROFILE = 'PROFILE'
+}
+
+export type Theme = 'light' | 'dark';
+
+export type VoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Aoede';
+export type SpeechSpeed = 'normal' | 'fast' | 'slow';
+
+export interface VoiceSettings {
+  name: VoiceName;
+  speed: SpeechSpeed;
+}
+
+export type TimeRange = 'week' | 'month' | 'year';
+
+export interface ChartDataPoint {
+  label: string;
+  sales: number;
+  profit: number;
+  loss: number;
 }

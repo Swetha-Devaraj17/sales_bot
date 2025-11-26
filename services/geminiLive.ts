@@ -1,9 +1,8 @@
 import { GoogleGenAI, LiveServerMessage, Modality, FunctionDeclaration, Type } from '@google/genai';
 import { createBlob, decode, decodeAudioData } from './audioUtils';
-import { PRODUCTS, MockDB } from './mockDb';
-import { Order, TranscriptEntry } from '../types';
+import { PRODUCTS } from './mockDb';
+import { TranscriptEntry, VoiceSettings } from '../types';
 
-// New Tool: Just creates a draft to send user to the Form Page
 const createDraftOrderTool: FunctionDeclaration = {
   name: 'createDraftOrder',
   parameters: {
@@ -31,7 +30,7 @@ export class GeminiLiveService {
   private sources = new Set<AudioBufferSourceNode>();
   
   private onTranscriptUpdate: (entry: TranscriptEntry) => void;
-  private onDraftCreated: (draftDetails: any) => void; // Changed from onOrderPlaced
+  private onDraftCreated: (draftDetails: any) => void;
   private onStatusChange: (active: boolean) => void;
   private onAudioLevel: (level: number) => void;
 
@@ -57,7 +56,7 @@ export class GeminiLiveService {
     this.onAudioLevel = onAudioLevel;
   }
 
-  async start() {
+  async start(voiceSettings: VoiceSettings) {
     if (this.sessionActive) return;
 
     this.inputAudioContext = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
@@ -88,6 +87,10 @@ export class GeminiLiveService {
       `${p.name}: Base Price ₹${p.basePrice}, Target ₹${p.targetPrice}, Stock ${p.stock}. Desc: ${p.description}`
     ).join('\n');
 
+    let speedInstruction = "";
+    if (voiceSettings.speed === 'fast') speedInstruction = "Speak at a quick, brisk pace.";
+    if (voiceSettings.speed === 'slow') speedInstruction = "Speak slowly and clearly.";
+
     const systemInstruction = `
       You are an elite sales negotiator for 'TechNova Solutions'.
       
@@ -96,20 +99,22 @@ export class GeminiLiveService {
 
       GOAL:
       Sell products at the highest possible price in INR (₹). Negotiate price and quantity.
+      
+      TONE & STYLE:
+      ${speedInstruction}
+      Be professional yet persuasive. Can speak Tamil or English.
 
       CRITICAL RULE - SECURITY:
       **DO NOT** ask the user for their address, phone number, or personal details verbally.
       Tell them: "We will proceed to the secure order form to fill in your shipping details."
 
       NEGOTIATION FLOW:
-      1. Greeting & Product Pitch (Tamil/English).
+      1. Greeting & Product Pitch.
       2. Negotiate Price (Never below Base Price).
       3. Agree on Quantity.
       4. Once Price & Quantity are agreed:
          - Say: "Great deal! I am opening the order form for you to enter your delivery details."
          - Call the tool 'createDraftOrder'.
-
-      Do not say "Order placed" yourself. Just call the tool.
     `;
 
     this.currentSession = this.ai.live.connect({
@@ -129,7 +134,7 @@ export class GeminiLiveService {
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceSettings.name } },
         },
         systemInstruction: systemInstruction,
         tools: [{ functionDeclarations: [createDraftOrderTool] }],
@@ -193,10 +198,7 @@ export class GeminiLiveService {
     if (message.toolCall) {
       for (const fc of message.toolCall.functionCalls) {
         if (fc.name === 'createDraftOrder') {
-          console.log("Draft Order Triggered", fc.args);
-          // Pass the negotiated details back to the UI to open the form
           this.onDraftCreated(fc.args);
-          
           this.currentSession?.then(session => {
             session.sendToolResponse({
               functionResponses: {

@@ -1,4 +1,4 @@
-import { Order, Product, SessionRecord } from '../types';
+import { Order, Product, SessionRecord, ChartDataPoint, TimeRange } from '../types';
 
 const ORDERS_KEY = 'salesbot_orders';
 const RECORDINGS_KEY = 'salesbot_recordings';
@@ -40,6 +40,10 @@ export const MockDB = {
     return data ? JSON.parse(data) : [];
   },
 
+  getAllOrders: (): Order[] => {
+    return MockDB.getOrders();
+  },
+
   addOrder: (order: Order): void => {
     const orders = MockDB.getOrders();
     orders.unshift(order);
@@ -47,17 +51,44 @@ export const MockDB = {
   },
 
   getRecordings: (): SessionRecord[] => {
-    // Note: We don't save binary blobs to LS, just metadata/transcripts for this demo
     const data = localStorage.getItem(RECORDINGS_KEY);
     return data ? JSON.parse(data) : [];
   },
 
   saveRecording: (record: SessionRecord): void => {
     const records = MockDB.getRecordings();
-    // Strip blob before saving to LS to avoid quota limits
-    // In a real app, this would upload to Mongo GridFS or S3
     const { audioBlob, ...metadata } = record; 
     records.unshift(metadata as SessionRecord);
     localStorage.setItem(RECORDINGS_KEY, JSON.stringify(records));
+  },
+
+  // Generate Mock Chart Data for Admin Dashboard
+  getChartData: (range: TimeRange): ChartDataPoint[] => {
+    const labels = [];
+    const count = range === 'week' ? 7 : range === 'month' ? 30 : 12;
+    const data: ChartDataPoint[] = [];
+
+    const now = new Date();
+
+    for (let i = count - 1; i >= 0; i--) {
+      let label = '';
+      if (range === 'year') {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        label = d.toLocaleString('default', { month: 'short' });
+      } else {
+        const d = new Date();
+        d.setDate(now.getDate() - i);
+        label = d.toLocaleDateString('default', { day: 'numeric', month: 'short' });
+      }
+
+      // Simulate random realistic data
+      const sales = Math.floor(Math.random() * 500000) + 100000;
+      const profit = Math.floor(sales * 0.25);
+      // Occasional loss simulation
+      const loss = Math.random() > 0.8 ? Math.floor(Math.random() * 50000) : 0;
+
+      data.push({ label, sales, profit, loss });
+    }
+    return data;
   }
 };
