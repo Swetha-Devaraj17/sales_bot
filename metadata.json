@@ -1,0 +1,7 @@
+{
+  "name": "SalesBot AI - Multilingual Negotiator",
+  "description": "A conversational AI sales agent that negotiates in Tamil and English, records sessions, and manages orders via Gemini Live API.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
